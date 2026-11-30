@@ -43,18 +43,24 @@ O NCF é o melhor previsor de nota, mas não o melhor para ordenar. Errar pouco 
 
 O usuário da aplicação é **novo**: não existe no treino e não tem vetor. Mas os filmes que ele escolhe têm vetores treinados, e é isso que se usa:
 
-1. **Recebe as preferências:** o usuário escolhe ~5 filmes de que gosta.
+1. **Recebe as preferências:** na chegada, o usuário clica em pelo menos 3 pôsteres de filmes de que gosta. A grade mostra os mais bem avaliados pela média bayesiana, para que um filme com uma única nota 5 não apareça, e há uma busca para o resto do catálogo.
 2. **Pontua cada filme do catálogo:**
-   - *colaborativa:* cosseno médio entre o embedding do filme e os dos escolhidos;
-   - *conteúdo:* cosseno entre o perfil de gêneros dos escolhidos e os gêneros do filme;
+   - *colaborativa:* cosseno médio entre o embedding do filme e os dos filmes do perfil;
+   - *conteúdo:* cosseno entre o perfil de gêneros e os gêneros do filme;
    - `score = α · colaborativa + (1 − α) · conteúdo`, com cada parte normalizada para 0–1, porque as escalas são diferentes.
-3. **Decide:** remove os filmes escolhidos e os que têm menos de 20 notas (embedding pouco confiável), ordena e pega o top-N.
-4. **Explica (critérios):** filme escolhido mais parecido e o cosseno, gêneros em comum, as duas parcelas do score e o α usado.
-5. **Sem preferências:** mostra os mais bem avaliados pela média bayesiana, para que um filme com uma única nota 5 não apareça no topo.
+3. **Decide:** remove os filmes do perfil, os já marcados e os que têm menos de 20 notas (embedding pouco confiável), ordena e pega o top-N.
+4. **Explica (critérios):** a melhor aposta vem em destaque, e as demais são agrupadas pelo filme do perfil mais parecido ("Porque você curtiu X"), de modo que o motivo vira a estrutura da tela. As parcelas do score, o α e as métricas ficam numa página separada, os Bastidores, para o avaliador.
+5. **Aprende com o uso:** depois da chegada, cada filme recomendado pode receber uma nota de 1 a 5 estrelas ("Já assisti"). A nota vira peso no perfil (nota − 3):
+   - os escolhidos na chegada valem 1, como um 4 implícito;
+   - 4 ou 5 entram no gosto e puxam os parecidos;
+   - 3 é neutra;
+   - 1 ou 2 empurram os parecidos para longe.
+
+   A média dos cossenos e o perfil de gêneros passam a ser ponderados, e o motivo exibido só cita filmes com nota alta ("Porque você deu 5 estrelas para X").
 
 **Escolhas validadas com dados.** A estratégia foi avaliada simulando usuários novos: as 5 notas boas mais recentes de cada usuário viram as "escolhas", e o top-10 é comparado com o que ele avaliou bem depois.
 - **De onde vêm os embeddings:** com os do MF, P@10 = 0,038; com os do NCF, 0,026. No MF a afinidade é o próprio produto escalar, então o cosseno tem significado geométrico; no NCF os vetores passam por camadas densas e isso não é garantido. Por isso o app mede semelhança com os embeddings do MF, e o NCF fica como previsor de nota.
-- **O α:** P@10 vai de 0,022 (só gênero) até 0,038 (α = 0,7) e cai para 0,032 (só colaborativa). A curva tem forma de U invertido: o híbrido supera cada abordagem sozinha. O α continua sendo uma escolha de engenharia, ajustável na interface.
+- **O α:** P@10 vai de 0,022 (só gênero) até 0,038 (α = 0,7) e cai para 0,032 (só colaborativa). A curva tem forma de U invertido: o híbrido supera cada abordagem sozinha. O α continua sendo uma escolha de engenharia, ajustável no laboratório dos Bastidores (o usuário final não vê o α).
 - **Precisão não é tudo.** A popularidade tem P@10 maior (0,050), mas cobre só **5,9%** do catálogo, com novidade de 2,05: são os mesmos ~75 sucessos para todo mundo. O híbrido com α = 0,7 cobre **84%** do catálogo elegível, com novidade de 3,69, ou seja, filmes que em média um em cada 13 usuários viu, contra um em cada 4 na popularidade. A métrica offline não premia descoberta: o usuário só pode "acertar" o que de fato viu.
 
 Exemplo real (Matrix, Star Wars IV e Blade Runner):
@@ -66,21 +72,24 @@ Exemplo real (Matrix, Star Wars IV e Blade Runner):
 
 Nenhuma métrica offline responde a isso: elas medem se o modelo acerta o que o usuário **já viu**, e engajamento é comportamento futuro diante de recomendações que mudam esse comportamento. A aplicação já tem a medição pronta; falta apenas ter usuários reais.
 
-- **Eventos:** cada filme exibido gera uma *impressão* (filme e posição na lista), e cada card tem três botões:
-  - 👍 **quero ver**: interesse, a métrica principal;
-  - 👁 **já vi**: a recomendação era óbvia;
-  - 👎 **não me interessa**: rejeição.
+- **Eventos:** cada filme exibido gera uma *impressão* (filme e posição na lista), e cada card tem três ações:
+  - **Quero ver**: interesse, a métrica principal. O filme vai para a Minha lista;
+  - **Já assisti**, com nota de 1 a 5 estrelas: indica que a recomendação era óbvia, e a nota realimenta o perfil;
+  - **Não tenho interesse**: rejeição.
 - **Teste A/B:** cada usuário é sorteado, sempre para o mesmo grupo, entre **controle** (popularidade, o que existe sem o modelo) e **tratamento** (modelo híbrido). Durante o experimento, o usuário não pode mexer no α, para não contaminar os grupos.
-- **Análise:**
-  - taxa de 👍 por impressão em cada grupo, com teste z de duas proporções;
-  - métricas de guarda: taxa de 👁 e de 👎;
-  - viés de posição;
-  - tamanho de amostra necessário quando o resultado ainda é inconclusivo. Por exemplo, detectar um aumento de 10% sobre uma taxa-base de 5% exige ~31 mil impressões por grupo.
+- **Análise** (seção "Funciona com pessoas?" dos Bastidores):
+  - taxa de "Quero ver" por impressão em cada grupo, com teste z de duas proporções;
+  - métricas de guarda: "Já assisti" e "Não tenho interesse";
+  - viés de posição, exibido só a partir de 1.000 impressões, para que um único clique não vire "50%";
+  - um veredito explícito, inclusive "inconclusivo", com o tamanho de amostra que falta. Por exemplo, detectar um aumento de 10% sobre uma taxa-base de 5% exige ~31 mil impressões por grupo.
 - **Em produção:** rodar pelo menos 1 a 2 semanas, para cobrir dias úteis e fins de semana e descontar o efeito novidade. Acrescentar retenção (o usuário volta em 7 ou 30 dias?) e taxa de conclusão (assistiu de fato?), que dependem de login e de integração com o player. *Interleaving* é uma alternativa mais barata para comparar dois modelos com pouco tráfego.
 
 ## 7. Limitações e próximos passos
 
-- **Cold start do usuário:** com 5 escolhas, o sinal é pequeno. Próximo passo: *fold-in*, que treina um vetor para o usuário a partir das escolhas, e notas por filme escolhido em vez de só "gostei", incluindo sinal negativo.
+- **Cold start do usuário:** com 3 a 5 escolhas, o sinal é pequeno. As estrelas do "Já assisti" melhoram o perfil com o uso, inclusive com sinal negativo. Próximos passos:
+  - *fold-in*, que treina um vetor para o usuário a partir das escolhas;
+  - medir offline se o sinal negativo melhora a precisão, usando as notas reais do histórico como pesos na simulação.
+- **Títulos:** a busca usa os títulos em inglês do MovieLens. O resto da interface usa os títulos em português do TMDB.
 - **Explicabilidade:** a parte colaborativa só diz "parecido com X"; as dimensões do embedding não têm nome.
 - **Viés de popularidade:** um termo de popularidade no score poderia recuperar parte da precisão sem perder a cobertura. O peso desse termo deve ser decidido no teste A/B, não offline.
 - **Escala:** para catálogos grandes, busca aproximada de vizinhos (ANN) sobre os embeddings e re-treino periódico.

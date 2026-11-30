@@ -1,4 +1,4 @@
-"""Identidade visual "Sala escura" (receitas em .claude/skills/deslop/receitas.md): CSS, ícones e HTML.
+"""Identidade visual "Sala escura" (régua resumida no README): CSS, ícones e HTML.
 
 Os componentes visuais são HTML (st.html); as ações continuam sendo widgets do Streamlit, estilizados
 por CSS a partir da `key` de cada um (o Streamlit expõe a key como classe `st-key-<key>`).

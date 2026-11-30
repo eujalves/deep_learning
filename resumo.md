@@ -67,7 +67,7 @@ A interface (feita em Streamlit) foi separada em duas páginas para não mistura
 
 1. **Descobrir (usuário final):**
    - **Chegada visual:** Em vez de forçar a pessoa a lembrar nomes de filmes em uma caixa de texto, a tela inicial mostra uma grade de pôsteres populares para clicar (escolhendo 3 ou mais), além de busca para o restante do catálogo.
-   - **Explicação clara:** Em vez de mostrar números técnicos sem contexto, as recomendações aparecem com uma "melhor aposta" em destaque e grupos explicados pelo motivo (ex.: *"Porque você curtiu Matrix"*), mostrando os gêneros em comum.
+   - **Explicação clara:** Em vez de mostrar números técnicos sem contexto, as recomendações aparecem com uma "melhor aposta" em destaque e grupos explicados pelo motivo (ex.: *"Porque você curtiu Matrix"* ou *"Porque você deu 5 estrelas para Matrix"*). As parcelas do cálculo ficam nos Bastidores.
    - **Feedback contínuo:**
      - **Quero ver:** salva na lista pessoal;
      - **Não tenho interesse:** remove o filme da lista;
@@ -85,7 +85,7 @@ Métricas de laboratório (offline) só respondem se o modelo acerta filmes que 
 
 Para responder à pergunta central do case, o sistema já registra impressões (quais filmes apareceram e em qual posição) e cliques nos botões em um banco local (`data/events.db`), além de contar com um **Teste A/B** opcional (`RECSYS_AB=1`):
 - Cada usuário recebe um identificador anônimo na URL (`?uid=`) e cai sempre no mesmo grupo: **Controle** (vê apenas popularidade, sem modelo) ou **Tratamento** (vê o modelo híbrido com $\alpha = 0,7$, sem poder alterar o controle deslizante para não contaminar o teste).
-- Na aba de engajamento, o sistema calcula a taxa de "Quero ver" por exibição, aplica teste estatístico (teste *z*) e informa se já há amostra suficiente para concluir qual versão vence.
+- Na seção "Funciona com pessoas?" dos Bastidores, o sistema calcula a taxa de "Quero ver" por exibição, aplica teste estatístico (teste *z*) e informa se já há amostra suficiente para concluir qual versão vence.
 
 ---
 

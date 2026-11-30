@@ -3,8 +3,10 @@
 Recomendador híbrido (colaborativo + conteúdo) treinado no MovieLens com PyTorch e exposto numa interface Streamlit. O usuário escolhe filmes de que gosta, o app recomenda outros e mostra os critérios de cada recomendação.
 
 - Enunciado: [case5.md](case5.md)
+- Resumo do sistema em linguagem simples: [resumo.md](resumo.md)
 - Resposta escrita à pergunta do case: [docs/resposta_case.md](docs/resposta_case.md)
 - Desafios e decisões de projeto: [decisoes.md](decisoes.md)
+- Anotações conceituais de partida: [notas.md](notas.md)
 
 ## Como rodar
 
@@ -32,7 +34,17 @@ $env:RECSYS_E2E = "1"; pytest tests/test_e2e.py   # opcional: cliques reais de m
 
 **Teste A/B:** os cliques e as impressões ficam em `data/events.db`. Para ligar o teste (controle = popularidade, tratamento = modelo), defina `$env:RECSYS_AB = "1"` antes do `streamlit run`. Cada usuário é identificado pelo parâmetro `?uid=` da URL e cai sempre no mesmo grupo.
 
-**Identidade visual:** o tema fica em `.streamlit/config.toml`. A régua de paleta, fonte, superfícies e componentes fica em `.claude/skills/deslop/receitas.md`, e o histórico de escolhas em `.claude/skills/deslop/gosto.md`.
+**Identidade visual ("Sala escura"):** o tema fica em `.streamlit/config.toml`, e o CSS, os ícones e os componentes ficam em `app/ui.py`.
+
+| Peça | Regra |
+|---|---|
+| Paleta | fundo `#121519`, superfície `#1a1f25`, fio `#2a313a`, texto `#ece8e1` / `#a7adb5` / `#7d848d` |
+| Acento | âmbar `#f2b544`, **só** para ação principal, nota (estrela) e item escolhido |
+| Fonte | Instrument Sans, pesos 400 e 600; tamanhos 12 / 14 / 16 / 20 / 28 / 40 |
+| Superfície | uma só (superfície + fio de 1 px), sem sombra; só os pôsteres têm sombra curta |
+| Acabamento | backdrop do filme atrás da melhor aposta, com degradê que protege o texto |
+| Ícones | SVG próprios aplicados como máscara CSS (o `st.html` remove `<svg>` embutido) |
+| Espaço | escala 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 |
 
 Opções do treino: `--split temporal|random`, `--epochs N`, `--seed S`, `--emb-source mf|ncf`.
 
@@ -46,7 +58,8 @@ src/recsys/
   model.py         MFBaseline (produto escalar + vieses) e HybridNCF (embeddings + gêneros -> MLP)
   evaluate.py      RMSE/MAE, Precision/Recall@K, avaliação da estratégia do app (usuário novo)
   train.py         CLI de treino e avaliação; gera os artefatos em models/
-  recommender.py   cold start: score = α·cosseno(embeddings) + (1−α)·cosseno(gêneros), filtros, explicação
+  recommender.py   cold start: score = α·cosseno(embeddings) + (1−α)·cosseno(gêneros), com peso por nota
+                   (nota − 3), filtros e explicação
   engagement.py    eventos (impressões e feedback), sorteio do A/B, taxas, teste z, tamanho de amostra
   tmdb.py          TMDB (opcional): títulos/sinopses pt-BR, pôster e backdrop, com cache em disco
 app/
@@ -54,10 +67,12 @@ app/
   common.py        recursos compartilhados, estado da sessão, callbacks de feedback, agrupamento por motivo
   ui.py            identidade visual: CSS, ícones SVG próprios e componentes em HTML
   views/           descobrir.py (usuário final) e bastidores.py (avaliador)
-tests/             dados, recomendador, engajamento e testes da interface (fluxo completo)
+tests/             dados, recomendador, engajamento, interface (AppTest) e ponta a ponta com cliques reais (e2e/)
 ```
 
 ## Resultados (split temporal, conjunto de teste)
+
+Protocolo A: cada modelo ordena o catálogo inteiro pela nota prevista.
 
 | Modelo | RMSE | MAE | Precision@10 |
 |---|---|---|---|
@@ -66,7 +81,7 @@ tests/             dados, recomendador, engajamento e testes da interface (fluxo
 | MFBaseline | 0,924 | 0,712 | 0,049 |
 | HybridNCF | **0,897** | **0,689** | 0,019 |
 
-Estratégia do app, simulando um usuário novo com 5 escolhas (embeddings do MF):
+Protocolo B: a estratégia do app, simulando um usuário novo cujas 5 notas boas mais recentes viram as escolhas (embeddings do MF). A popularidade aparece com 0,050 aqui e 0,056 acima porque os protocolos são diferentes.
 
 | Estratégia | Precision@10 | Cobertura | Novidade |
 |---|---|---|---|
@@ -81,6 +96,6 @@ O que esses números mostram está em [decisoes.md](decisoes.md):
 - o híbrido supera cada parte sozinha;
 - a popularidade ganha em precisão offline, mas recomenda os mesmos poucos filmes para todo mundo.
 
-Se isso aumenta ou não o engajamento, só os usuários respondem: é para isso que existem a aba Engajamento e o teste A/B.
+Se isso aumenta ou não o engajamento, só os usuários respondem. Para isso existem o teste A/B e a seção "Funciona com pessoas?" dos Bastidores.
 
 Cobertura é a fração do catálogo elegível que aparece em alguma recomendação. Novidade é −log₂ da fração de usuários que avaliaram o filme: quanto maior, menos óbvio.

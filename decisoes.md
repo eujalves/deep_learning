@@ -33,7 +33,7 @@ cold start do usuário (o usuário do app não existe no treino)
 o app decide (pipeline: pontuar -> remover vistos -> ordenar -> top-N -> explicar)
 - filme com poucas notas tem embedding ruim (quase aleatório) e aparece com cosseno alto por acaso -> filtro de mínimo de notas (padrão ~20, ajustável).
 - remover os filmes escolhidos, senão o topo é o próprio Matrix.
-- explicabilidade: a parte colaborativa sozinha só diz "usuários parecidos gostaram" (vago) -> mostrar o filme escolhido mais próximo ("porque você escolheu Matrix", com o cosseno), os gêneros em comum, as duas parcelas do score e o α. por quê: o case pede explicitamente "apresente os critérios".
+- explicabilidade: a parte colaborativa sozinha só diz "usuários parecidos gostaram" (vago) -> mostrar o filme escolhido mais próximo ("porque você escolheu Matrix", com o cosseno), os gêneros em comum, as duas parcelas do score e o α. por quê: o case pede explicitamente "apresente os critérios". (depois, no redesenho: o motivo virou grupos "porque você curtiu X", e as parcelas e o α foram para os bastidores. ver "interface".)
 - não interpretar as dimensões do embedding como "romance", "ação" etc. ninguém deu nome a elas, seria inferência minha.
 
 o que os dados mostraram (depois de treinar)
@@ -48,17 +48,17 @@ o que os dados mostraram (depois de treinar)
 
 engajamento (o objetivo do case, que nenhuma métrica offline mede)
 - offline só mede se o modelo acerta o que o usuário já viu. engajamento é comportamento futuro -> deixar a medição pronta, dependendo só de ter usuários.
-- botões em cada card: 👍 quero ver (interesse, a métrica principal), 👁 já vi (recomendação óbvia, sinal de baixa novidade), 👎 não me interessa (rejeição). "já vi" e "não me interessa" tiram o filme da lista na hora. por quê: o feedback tem efeito visível, senão o usuário para de clicar.
+- botões em cada card: 👍 quero ver (interesse, a métrica principal), 👁 já vi (recomendação óbvia, sinal de baixa novidade), 👎 não me interessa (rejeição). "já vi" e "não me interessa" tiram o filme da lista na hora. por quê: o feedback tem efeito visível, senão o usuário para de clicar. (depois: os emojis viraram "quero ver" + menu "⋯" com "já assisti" em estrelas de 1 a 5 e "não tenho interesse". ver "interface" e "notas em estrelas".)
 - impressões também são gravadas (filme + posição na lista). por quê: sem denominador não há taxa. 10 cliques em 20 exibições é bem diferente de 10 em 2.000. a impressão só é registrada quando a lista muda, porque o streamlit re-executa o script a cada interação e contaria a mesma lista várias vezes.
 - armazenamento: sqlite local (data/events.db), com o caminho trocável por RECSYS_EVENTS_DB. por quê: vem com o python, aguenta escrita concorrente de algumas sessões e exporta para csv. em produção, seria um pipeline de eventos.
 - quem é o usuário: o app não tem login -> id anônimo no parâmetro ?uid= da URL. o mesmo link mantém o mesmo usuário e o mesmo grupo. não grava nenhum dado pessoal.
-- teste A/B opcional (RECSYS_AB=1). por quê opcional: no modo demo o slider de α precisa existir; no experimento ele some, senão o usuário mexe e contamina os grupos.
+- teste A/B opcional (RECSYS_AB=1). por quê opcional: no modo demo o slider de α precisa existir; no experimento ele some, senão o usuário mexe e contamina os grupos. (depois: o usuário final deixou de ver o α em qualquer modo; o slider mora só no laboratório dos bastidores.)
 - controle = popularidade, tratamento = híbrido α=0,7. por quê: a pergunta do case é "o modelo aumenta o engajamento?", então o controle tem que ser o que existe sem modelo. o controle não revela ao usuário que está no grupo de controle.
 - sorteio por hash do id (sha256 + salt), sem guardar estado. por quê: determinístico (mesmo usuário, mesmo grupo) e equilibrado (~50/50, testado com 2.000 ids). trocar o salt = novo experimento.
-- análise na aba Engajamento: taxa de 👍 por impressão em cada grupo, teste z de duas proporções (implementado com math, sem scipy), tamanho de amostra necessário quando o resultado é inconclusivo, taxa por posição (viés de posição) e exportação em csv.
+- análise (hoje na seção "funciona com pessoas?" dos bastidores, com veredito explícito e aviso de amostra insuficiente): taxa de "quero ver" por impressão em cada grupo, teste z de duas proporções (implementado com math, sem scipy), tamanho de amostra necessário quando o resultado é inconclusivo, taxa por posição (viés de posição) e exportação em csv.
 - o que fica para produção: rodar 1-2 semanas (efeito novidade, sazonalidade semanal), métrica de retenção (o usuário volta?), que pede login, e a taxa de conclusão (assistiu de fato), que pede integração com o player.
 
-interface (redesenho com a skill deslop)
+interface (redesenho com a skill deslop; os rascunhos da skill não ficaram no repositório, e a régua visual vive em .streamlit/config.toml e app/ui.py, resumida no readme)
 - a tela misturava dois públicos: quem quer achar um filme e quem avalia o case (α, score, contagem de candidatos, abas de métricas) -> duas páginas: Descobrir (usuário final) e Bastidores (avaliador, com o α como laboratório). por quê: o usuário final não precisa saber o que é α. o avaliador ganha uma área inteira para o modelo.
 - escolher filmes por um dropdown de nomes exige lembrar -> a chegada virou uma grade de pôsteres populares para clicar (mínimo de 3), com busca para o resto. por quê: reconhecer é mais fácil que lembrar (nielsen #6), e a antiga tela de popularidade virou o próprio seletor.
 - o porquê ficava escondido num expander "critérios" em cada card, enquanto o score sem escala aparecia -> as recomendações são agrupadas pelo filme escolhido mais parecido ("porque você curtiu X"), e a melhor aposta ganha destaque. por quê: o motivo vira estrutura, nenhum card precisa repetir texto, e o case pede "apresente os critérios".

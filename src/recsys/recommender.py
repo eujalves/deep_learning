@@ -2,16 +2,19 @@
 
 O usuário do app não existe no treino, mas os filmes que ele escolhe têm embeddings treinados.
 
-    sim_emb(c) = média dos cossenos entre o embedding de c e os embeddings dos escolhidos (colaborativa)
-    sim_gen(c) = cosseno entre o perfil de gêneros dos escolhidos e o multi-hot de c       (conteúdo)
+    w_i        = nota_i − 3 para filmes avaliados em estrelas; 1 para os escolhidos sem nota ("gostei")
+    sim_emb(c) = Σ w_i · cos(emb_c, emb_i) / Σ |w_i|                                      (colaborativa)
+    sim_gen(c) = cosseno entre o perfil de gêneros Σ w_i · gêneros_i e o multi-hot de c     (conteúdo)
     score(c)   = α · norm(sim_emb) + (1 − α) · norm(sim_gen)
 
+Pesos negativos (notas 1–2) empurram os parecidos para longe; sem pesos, é a média simples.
 norm() é min-max sobre os candidatos elegíveis: as duas similaridades têm escalas diferentes
 (cosseno de embedding fica em [-1, 1] e costuma ser baixo; o de gênero fica em [0, 1]), e sem isso
 o α não significaria "peso relativo".
 
-Pipeline: pontuar -> remover escolhidos e filmes com poucas notas -> ordenar -> top-N -> explicar.
-Sem escolhas: fallback por popularidade (média bayesiana).
+Pipeline: pontuar -> remover o perfil, os ocultos e filmes com poucas notas -> ordenar -> top-N ->
+explicar (o motivo só cita filmes com peso positivo).
+Sem escolhas, ou só com pesos ≤ 0: fallback por popularidade (média bayesiana).
 """
 from __future__ import annotations
 
